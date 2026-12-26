@@ -6,8 +6,8 @@ Aplikasi homebrew PS4 untuk menginstal mod AFR langsung dari repo `gar113-afr-mo
 
 - Title ID app: `GAR113001` (appid custom)
 - Nama tampil: "GAR113 Mod Installer"
-- Sumber data: `https://raw.githubusercontent.com/Gar113/gar113-afr-mods/main/manifest.json`
-- File mod: `https://raw.githubusercontent.com/Gar113/gar113-afr-mods/main/<file>`
+- Sumber data: `https://cdn.jsdelivr.net/gh/Gar113/gar113-afr-mods@main/manifest.json`
+- File mod: `https://cdn.jsdelivr.net/gh/Gar113/gar113-afr-mods@main/<file>`
 
 ## Fitur
 
