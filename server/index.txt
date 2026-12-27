@@ -1,4 +1,4 @@
-G|CUSA06014|TEKKEN 7|v5.10-final|6912779
+G|CUSA06014|TEKKEN 7|v5.10-final|8849808
 F|deepfiles/11a630c/aki_sub.bin|176
 F|deepfiles/19ad57a0/dvj_sub.bin|72
 F|deepfiles/1dcc405c/law_sub.bin|144
@@ -49,6 +49,7 @@ F|deepfiles/f9bdcc79/nsd_sub.bin|684
 F|deepfiles/fbd5d37/mut_sub.bin|676
 F|deepfiles/fdb2938f/ann_sub.bin|848
 F|tekkengame/content/binary/list/customize_eu_ps4.bin|526893
+F|tekkengame/content/binary/list/customize_item_data.bin|1937029
 F|tekkengame/content/binary/list/eulatext.bin|1498295
 F|tekkengame/content/binary/list/story_eu_ps4.bin|1404872
 F|tekkengame/content/binary/list/system_eu_ps4.bin|2137633
