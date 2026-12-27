@@ -1,4 +1,10 @@
-G|CUSA06014|TEKKEN 7|v5.10-final|6912779
+G|CUSA06014|TEKKEN 7|v5.10-final|7515747
+F|../../plugins/aio_fix_505.prx|77696
+F|../../plugins/afr.prx|91000
+F|../../plugins/button_swap.prx|73784
+F|../../plugins/game_patch.prx|155936
+F|../../plugins/gamepad_helper.prx|112344
+F|../../plugins/no_share_watermark.prx|92208
 F|deepfiles/11a630c/aki_sub.bin|176
 F|deepfiles/19ad57a0/dvj_sub.bin|72
 F|deepfiles/1dcc405c/law_sub.bin|144
