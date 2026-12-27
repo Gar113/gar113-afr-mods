@@ -288,11 +288,13 @@ int main(void) {
     int32_t userID = 0;
     OrbisUserServiceInitializeParams uparam;
     memset(&uparam, 0, sizeof(uparam));
-    sceUserServiceInitialize(&uparam);
-    sceUserServiceGetInitialUser(&userID);
-    scePadInit();
+    uparam.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+    int32_t usRc = sceUserServiceInitialize(&uparam);
+    int32_t guRc = sceUserServiceGetInitialUser(&userID);
+    flog("userservice initRc=%d getInitialUserRc=%d userID=%d", usRc, guRc, userID);
+    int32_t padInitRc = scePadInit();
     int32_t pad = scePadOpen(userID, 0, 0, NULL);
-    flog("pad userID=%d handle=%d", userID, pad);
+    flog("pad initRc=%d userID=%d handle=%d", padInitRc, userID, pad);
 
     // Jaringan + manifest
     mkdir(TMP_DIR, 0777);
@@ -310,9 +312,10 @@ int main(void) {
             flog("manifest downloaded %zu bytes, mods=%d", jlen, g_modCount);
             free(js); free(json);
             snprintf(g_status, sizeof(g_status), "%d mod tersedia - atas/bawah pilih, X pasang, O keluar", g_modCount);
-            if (g_zlibWork == NULL) {
-                g_zlibWork = malloc(256 * 1024);
-                sceZlibInitialize(g_zlibWork, 256 * 1024);
+            {
+                // Header Zlib.h: sceZlibInitialize(NULL, 0) — jangan pakai buffer malloc sendiri.
+                int32_t zrc = sceZlibInitialize(NULL, 0);
+                flog("sceZlibInitialize rc=%d", zrc);
             }
         } else {
             flog("FAIL manifest download");
