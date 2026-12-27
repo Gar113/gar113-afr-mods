@@ -1,0 +1,14 @@
+Tekken 7 PS4 - Subtitle Indonesia (AFR) untuk CUSA06014 (EU), versi update v5.10
+
+Isi paket:
+- Story mode, subtitle karakter/dlc, teks update/day1, UI system, customize, EULA (semua Indonesia)
+- Label menu store: "Mod By YT:GAR 113"
+- Label bawah menu store: teks promo Order Mod...
+
+Cara pasang (GoldHEN):
+1. Copy folder CUSA06014 di zip ini ke /data/GoldHEN/AFR/ di PS4
+   (hasil akhir: /data/GoldHEN/AFR/CUSA06014/tekkengame/... dan /data/GoldHEN/AFR/CUSA06014/deepfiles/...)
+2. Restart game Tekken 7 total (Close Application, buka lagi).
+3. Jangan buat folder "paks" di dalam AFR Tekken ini (bisa bikin crash boot).
+
+Catatan: paket ini khusus title EU CUSA06014. Title US/region lain memakai nama file region berbeda (story_us dst), jadi tidak bisa langsung dipakai tanpa rebuild.
