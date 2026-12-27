@@ -386,6 +386,92 @@ static void sha256_hex(const uint8_t *data, size_t len, char out[65]) {
     out[64] = 0;
 }
 
+// ---------- plugin AFR otomatis (untuk pengguna awam yang belum punya) ----------
+static int plugin_present(void) {
+    FILE *f = fopen("/data/GoldHEN/plugins/afr.prx", "rb");
+    if (f) { fclose(f); return 1; }
+    return 0;
+}
+static int ensure_afr_plugin(void) {
+    if (!plugin_present()) {
+        flog("afr.prx belum ada, mengunduh dari server publik...");
+        snprintf(g_status, sizeof(g_status), "Mengunduh plugin AFR ...");
+        char url[1024];
+        snprintf(url, sizeof(url), "%sserver/afr.prx", ZIP_BASE_URL);
+        uint8_t *buf = NULL;
+        size_t len = 0;
+        int rc = http_get_mem(url, &buf, &len, 91000);
+        if (rc != 0 || !buf) { flog("plugin download FAIL rc=%d", rc); return -1; }
+        mkdir("/data/GoldHEN/plugins", 0777);
+        FILE *out = fopen("/data/GoldHEN/plugins/afr.prx", "wb");
+        if (!out) { free(buf); return -2; }
+        size_t wr = fwrite(buf, 1, len, out);
+        fclose(out);
+        free(buf);
+        if (wr != len) return -3;
+        flog("afr.prx terunduh %zu bytes", len);
+    } else {
+        flog("afr.prx sudah ada");
+    }
+    const char *iniPath = "/data/GoldHEN/plugins.ini";
+    const char *entry = "/data/GoldHEN/plugins/afr.prx";
+    char *content = NULL;
+    size_t clen = 0;
+    FILE *f = fopen(iniPath, "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long s = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (s > 0) {
+            content = (char *)malloc(s + 1);
+            clen = fread(content, 1, s, f);
+            content[clen] = 0;
+        }
+        fclose(f);
+    }
+    if (content && strstr(content, entry)) {
+        free(content);
+        flog("plugins.ini: afr.prx sudah tercatat");
+        return 0;
+    }
+    if (content) {
+        FILE *bk = fopen("/data/GoldHEN/plugins.ini.bak", "wb");
+        if (bk) { fwrite(content, 1, clen, bk); fclose(bk); flog("plugins.ini dicadangkan ke plugins.ini.bak"); }
+    }
+    char *out = NULL;
+    size_t outlen = 0;
+    char *defPos = content ? strstr(content, "[default]") : NULL;
+    if (defPos) {
+        char *nl = strchr(defPos, '\n');
+        size_t headLen = nl ? (size_t)(nl - content + 1) : clen;
+        outlen = clen + strlen(entry) + 2;
+        out = (char *)malloc(outlen + 1);
+        memcpy(out, content, headLen);
+        int pos = (int)headLen;
+        pos += snprintf(out + pos, outlen - pos, "%s\n", entry);
+        memcpy(out + pos, content + headLen, clen - headLen);
+        pos += (int)(clen - headLen);
+        out[pos] = 0;
+        outlen = (size_t)pos;
+    } else {
+        const char *add = "\n[default]\n/data/GoldHEN/plugins/afr.prx\n";
+        outlen = clen + strlen(add);
+        out = (char *)malloc(outlen + 1);
+        if (clen) memcpy(out, content, clen);
+        memcpy(out + clen, add, strlen(add));
+        outlen = clen + strlen(add);
+        out[outlen] = 0;
+    }
+    FILE *wf = fopen(iniPath, "wb");
+    if (!wf) { free(content); free(out); return -4; }
+    fwrite(out, 1, outlen, wf);
+    fclose(wf);
+    free(content);
+    free(out);
+    flog("plugins.ini diperbarui (+afr.prx di [default])");
+    return 0;
+}
+
 static int install_mod(int idx) {
     ModEntry *m = &g_mods[idx];
     char url[1024];
@@ -459,7 +545,7 @@ static int install_mod(int idx) {
     g_installingMod = -1;
     g_installPct = 0;
     refresh_statuses();
-    snprintf(g_status, sizeof(g_status), "Terpasang: %s. Restart game-nya total.", m->name);
+    snprintf(g_status, sizeof(g_status), "Patch Indo-Ku ke-load! Restart game-nya untuk main.");
     return 0;
 }
 
@@ -573,7 +659,7 @@ static void draw_ui(void) {
     // sidebar
     Color sideBg = {6, 8, 18};
     g_scene->DrawRectangle(0, 0, 330, 1080, sideBg);
-    textAt(32, 36, "PatchKu", g_fontBig, 64, sideBg, white);
+    textAt(32, 36, "G113MODS", g_fontBig, 64, sideBg, white);
 
     // menu sidebar
     for (int i = 0; i < 5; i++) {
@@ -633,6 +719,7 @@ static void draw_ui(void) {
         if (sel->size >= 1024 * 1024) snprintf(sizestr, sizeof(sizestr), "%llu MB", (unsigned long long)((sel->size + 512 * 1024) / (1024 * 1024)));
         else snprintf(sizestr, sizeof(sizestr), "%llu KB", (unsigned long long)(sel->size / 1024));
         if (sel->status == ST_DOWNLOADING) snprintf(sub, sizeof(sub), "Patch Bahasa Indonesia v%s • %s • %s %d%%", sel->version, sizestr, status_text(sel->status), g_installPct);
+        else if (sel->status == ST_INSTALLED) snprintf(sub, sizeof(sub), "Patch Bahasa Indonesia v%s • %s • Terpasang • Patch Indo-Ku ke-load", sel->version, sizestr);
         else snprintf(sub, sizeof(sub), "Patch Bahasa Indonesia v%s • %s • %s", sel->version, sizestr, status_text(sel->status));
         drawTextFit(heroX + 42, heroY + 40, heroW - 84, sel->name, g_fontBig, 64, heroBg1, white);
         drawTextFit(heroX + 42, heroY + 128, heroW - 84, sub, g_fontSmall, 40, heroBg1, {224, 231, 255});
@@ -661,7 +748,7 @@ static void draw_ui(void) {
         focusBorder(bx2, by1, 180, 64, fi2 == g_focusIdx);
         textAt(bx2 + 28, by1 + 12, "Info", g_fontSmall, 40, btnBg, white);
     } else {
-        textAt(heroX + 42, heroY + 40, "PatchKu", g_fontBig, 64, heroBg1, white);
+        textAt(heroX + 42, heroY + 40, "G113MODS", g_fontBig, 64, heroBg1, white);
         textAt(heroX + 42, heroY + 128, "Belum ada mod. Cek koneksi internet.", g_fontSmall, 40, heroBg1, {224, 231, 255});
     }
 
@@ -976,7 +1063,16 @@ int main(void) {
             free(js); free(json);
             refresh_statuses();
             if (g_modCount > 0) g_selMod = 0;
-            snprintf(g_status, sizeof(g_status), "%d mod tersedia - atas/bawah pilih, X pasang, O keluar", g_modCount);
+            {
+                int anyInstalled = 0;
+                for (int i = 0; i < g_modCount; i++) if (g_mods[i].status == ST_INSTALLED) anyInstalled = 1;
+                if (anyInstalled && plugin_present())
+                    snprintf(g_status, sizeof(g_status), "Patch Indo-Ku ke-load (sudah terpasang).");
+                else if (!plugin_present())
+                    snprintf(g_status, sizeof(g_status), "Plugin AFR belum ada - otomatis terunduh saat pasang mod.");
+                else
+                    snprintf(g_status, sizeof(g_status), "%d mod tersedia - atas/bawah pilih, X pasang, O keluar", g_modCount);
+            }
             if (g_autoUpdate) {
                 for (int i = 0; i < g_modCount; i++) {
                     if (g_mods[i].status == ST_UPDATE) {
