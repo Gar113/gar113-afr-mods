@@ -7,6 +7,7 @@
 
 #include "graphics.h"
 #include "log.h"
+#include <orbis/UserService.h>
 
 Scene2D::Scene2D(int w, int h, int pixelDepth)
 {
@@ -16,6 +17,7 @@ Scene2D::Scene2D(int w, int h, int pixelDepth)
 
 	this->frameBufferSize = this->width * this->height * this->depth;
 	this->activeFrameBufferIdx = 0;
+	this->videoUserId = ORBIS_VIDEO_USER_MAIN;
 	this->lastFlipNum = 0;
 	this->lastFlipArg = 0;
 	this->lastFlipPending = 0;
@@ -31,7 +33,19 @@ bool Scene2D::Init(size_t memSize, int numFrameBuffers)
 {
 	int rc;
 	
-	this->video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, 0);
+	// Buka VideoOut dengan userID asli (bukan 0xFF): flip harus ke display foreground user ini.
+	this->videoUserId = ORBIS_VIDEO_USER_MAIN;
+	{
+		OrbisUserServiceInitializeParams uparam;
+		memset(&uparam, 0, sizeof(uparam));
+		uparam.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+		if (sceUserServiceInitialize(&uparam) == 0) {
+			int32_t uid = 0;
+			if (sceUserServiceGetInitialUser(&uid) == 0 && uid != 0)
+				this->videoUserId = uid;
+		}
+	}
+	this->video = sceVideoOutOpen(this->videoUserId, ORBIS_VIDEO_OUT_BUS_MAIN, 0, 0);
 	this->videoMem = NULL;
 
 	if (this->video < 0)
@@ -212,6 +226,8 @@ int64_t Scene2D::GetLastFlipNum() { return this->lastFlipNum; }
 int64_t Scene2D::GetLastFlipArg() { return this->lastFlipArg; }
 int32_t Scene2D::GetLastFlipPending() { return this->lastFlipPending; }
 int32_t Scene2D::GetLastCurrentBuffer() { return this->lastCurrentBuffer; }
+int32_t Scene2D::GetVideoUserId() { return this->videoUserId; }
+int32_t Scene2D::GetVideoHandle() { return this->video; }
 
 void Scene2D::FrameBufferSwap()
 {

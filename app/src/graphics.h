@@ -44,6 +44,7 @@ class Scene2D
 	
 	int activeFrameBufferIdx;
 
+	int32_t videoUserId;
 	int64_t lastFlipNum;
 	int64_t lastFlipArg;
 	int32_t lastFlipPending;
@@ -69,6 +70,8 @@ public:
 	int64_t GetLastFlipArg();
 	int32_t GetLastFlipPending();
 	int32_t GetLastCurrentBuffer();
+	int32_t GetVideoUserId();
+	int32_t GetVideoHandle();
 	void FrameBufferSwap();
 	void FrameBufferClear();
 	void FrameBufferFill(Color color);

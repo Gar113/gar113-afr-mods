@@ -284,7 +284,7 @@ int main(void) {
         flog("FAIL scene Init");
         return 1;
     }
-    flog("scene Init OK");
+    flog("scene Init OK videoUserId=%d videoHandle=%d", scene->GetVideoUserId(), scene->GetVideoHandle());
     Color bg = {16, 16, 24};
     Color fg = {255, 255, 255};
     Color hi = {255, 200, 40};
