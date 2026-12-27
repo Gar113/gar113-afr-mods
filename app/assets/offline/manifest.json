@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "GAR 113 AFR Mods",
+  "updated": "2026-12-27",
+  "mods": [
+    {
+      "id": "tekken7-sub-indo",
+      "name": "Tekken 7 — Subtitle Indonesia",
+      "title_id": "CUSA06014",
+      "game": "TEKKEN 7",
+      "version": "v5.10-final",
+      "file": "mods/Tekken7_SubIndo_CUSA06014.zip",
+      "sha256": "9ab4783df2846a65671bd7711486855db5c9cb411de348f687b377a86916a1be",
+      "size": 2022350,
+      "target_dir": "CUSA06014",
+      "description": "Subtitle & teks UI Tekken 7 full Indonesia untuk update v5.10+: story mode, txt_update 001-019 + day1, deepfiles semua karakter, system UI, customize, dan EULA. Cara pasang: ekstrak isi zip ke folder AFR sesuai title_id (lihat README.md), lalu restart game."
+    }
+  ]
+}

@@ -397,6 +397,27 @@ static int ensure_one_plugin(const char *fname, const char *urlPath, uint64_t ex
     snprintf(dest, sizeof(dest), "/data/GoldHEN/plugins/%s", fname);
     FILE *chk = fopen(dest, "rb");
     if (chk) { fclose(chk); flog("%s sudah ada", fname); return 0; }
+    {
+        // Offline: salin dari bundle di dalam PKG kalau ada.
+        char bundle[512];
+        snprintf(bundle, sizeof(bundle), "/app0/assets/plugins/%s", fname);
+        FILE *bf = fopen(bundle, "rb");
+        if (bf) {
+            mkdir("/data/GoldHEN/plugins", 0777);
+            FILE *out = fopen(dest, "wb");
+            int ok = out ? 1 : 0;
+            if (out) {
+                unsigned char buf[16384]; size_t n;
+                while ((n = fread(buf, 1, sizeof(buf), bf)) > 0) {
+                    if (fwrite(buf, 1, n, out) != n) { ok = 0; break; }
+                }
+                fclose(out);
+            }
+            fclose(bf);
+            if (ok) { flog("%s terpasang dari bundle offline", fname); return 0; }
+            flog("%s bundle gagal disalin, lanjut unduh dari server", fname);
+        }
+    }
     flog("%s belum ada, mengunduh dari server publik...", fname);
     snprintf(g_status, sizeof(g_status), "Mengunduh plugin %s ...", fname);
     char url[1024];
@@ -424,10 +445,29 @@ static int entry_in_default(const char *content, const char *entry) {
     return hit && (!end || hit < end);
 }
 static int ensure_plugins(void) {
-    if (ensure_one_plugin("afr.prx", "server/afr.prx", 91000) < 0) return -1;
-    if (ensure_one_plugin("game_patch.prx", "server/game_patch.prx", 155936) < 0) return -1;
+    // Plugin yang diunduh dari server publik: semua plugin G113MODS kecuali
+    // OrbisNet, gnmscale, dan grup vfg (force_1080p/force_30_fps/fliprate).
+    static const struct { const char *fname; uint64_t expected; } SPECS[6] = {
+        {"afr.prx", 91000},
+        {"game_patch.prx", 155936},
+        {"aio_fix_505.prx", 77696},
+        {"button_swap.prx", 73784},
+        {"gamepad_helper.prx", 112344},
+        {"no_share_watermark.prx", 92208},
+    };
+    for (int i = 0; i < 6; i++) {
+        char urlPath[128];
+        snprintf(urlPath, sizeof(urlPath), "server/plugins/%s", SPECS[i].fname);
+        if (ensure_one_plugin(SPECS[i].fname, urlPath, SPECS[i].expected) < 0) return -1;
+        if (g_cancel) return -99;
+    }
     const char *iniPath = "/data/GoldHEN/plugins.ini";
-    const char *entries[2] = {"/data/GoldHEN/plugins/game_patch.prx", "/data/GoldHEN/plugins/afr.prx"};
+    char entriesBuf[6][512];
+    const char *entries[6];
+    for (int i = 0; i < 6; i++) {
+        snprintf(entriesBuf[i], sizeof(entriesBuf[i]), "/data/GoldHEN/plugins/%s", SPECS[i].fname);
+        entries[i] = entriesBuf[i];
+    }
     char *content = NULL;
     size_t clen = 0;
     FILE *f = fopen(iniPath, "rb");
@@ -442,19 +482,20 @@ static int ensure_plugins(void) {
         }
         fclose(f);
     }
-    int need[2];
-    for (int i = 0; i < 2; i++) need[i] = entry_in_default(content, entries[i]) ? 0 : 1;
-    if (!need[0] && !need[1]) {
+    int need[6];
+    int anyNeed = 0;
+    for (int i = 0; i < 6; i++) { need[i] = entry_in_default(content, entries[i]) ? 0 : 1; if (need[i]) anyNeed = 1; }
+    if (!anyNeed) {
         free(content);
-        flog("plugins.ini: kedua plugin sudah tercatat di [default]");
+        flog("plugins.ini: semua plugin sudah tercatat di [default]");
         return 0;
     }
     if (content) {
         FILE *bk = fopen("/data/GoldHEN/plugins.ini.bak", "wb");
         if (bk) { fwrite(content, 1, clen, bk); fclose(bk); flog("plugins.ini dicadangkan ke plugins.ini.bak"); }
     }
-    char insertBuf[256] = "";
-    for (int i = 0; i < 2; i++) {
+    char insertBuf[512] = "";
+    for (int i = 0; i < 6; i++) {
         if (!need[i]) continue;
         strncat(insertBuf, entries[i], sizeof(insertBuf) - strlen(insertBuf) - 1);
         strncat(insertBuf, "\n", sizeof(insertBuf) - strlen(insertBuf) - 1);
@@ -476,7 +517,7 @@ static int ensure_plugins(void) {
         out[pos] = 0;
         outlen = (size_t)pos;
     } else {
-        char add[320];
+        char add[640];
         snprintf(add, sizeof(add), "\n[default]\n%s", insertBuf);
         outlen = clen + strlen(add);
         out = (char *)malloc(outlen + 1);
@@ -491,7 +532,7 @@ static int ensure_plugins(void) {
     fclose(wf);
     free(content);
     free(out);
-    flog("plugins.ini diperbarui (game_patch+afr di [default])");
+    flog("plugins.ini diperbarui (6 plugin di [default])");
     return 0;
 }
 
@@ -517,7 +558,25 @@ static int install_mod(int idx) {
     snprintf(g_status, sizeof(g_status), "Mengunduh %s ...", m->name);
     uint8_t *zip = NULL;
     size_t zlen = 0;
-    int drc = http_get_mem(url, &zip, &zlen, m->size);
+    int drc = -1;
+    {
+        // Offline: pakai zip mod yang dibundel di dalam PKG kalau ada.
+        char bundleZip[512];
+        snprintf(bundleZip, sizeof(bundleZip), "/app0/assets/mods/%s.zip", m->id);
+        FILE *bf = fopen(bundleZip, "rb");
+        if (bf) {
+            fseek(bf, 0, SEEK_END); long blen = ftell(bf); fseek(bf, 0, SEEK_SET);
+            zip = (uint8_t *)malloc(blen > 0 ? blen : 1);
+            if (zip && blen > 0 && fread(zip, 1, blen, bf) == (size_t)blen) {
+                zlen = (size_t)blen; drc = 0;
+                flog("install_mod[%d] memakai bundle offline %s (%zu bytes)", idx, bundleZip, zlen);
+                install_progress_draw(50);
+            }
+            fclose(bf);
+            if (drc != 0) { free(zip); zip = NULL; }
+        }
+    }
+    if (drc != 0) drc = http_get_mem(url, &zip, &zlen, m->size);
     if (drc != 0) {
         flog("install_mod[%d] download FAIL rc=%d", idx, drc);
         snprintf(g_status, sizeof(g_status), "%s", g_cancel ? "Dibatalkan." : "Gagal unduh. Cek internet.");
@@ -1085,7 +1144,20 @@ int main(void) {
         flog("http_init OK");
         uint8_t *json = NULL;
         size_t jlen = 0;
-        if (http_get_mem(MANIFEST_URL, &json, &jlen, 0) == 0) {
+        {
+            FILE *bf = fopen("/app0/assets/manifest.json", "rb");
+            if (bf) {
+                fseek(bf, 0, SEEK_END); long blen = ftell(bf); fseek(bf, 0, SEEK_SET);
+                if (blen > 0) {
+                    json = (uint8_t *)malloc(blen + 1);
+                    if (json && fread(json, 1, blen, bf) == (size_t)blen) { json[blen] = 0; jlen = (size_t)blen; flog("manifest dari bundle offline (%zu bytes)", jlen); }
+                    else { free(json); json = NULL; }
+                }
+                fclose(bf);
+            }
+        }
+        if (!json && http_get_mem(MANIFEST_URL, &json, &jlen, 0) != 0) json = NULL;
+        if (json) {
             char *js = (char *)malloc(jlen + 1);
             memcpy(js, json, jlen); js[jlen] = 0;
             parse_manifest(js);
