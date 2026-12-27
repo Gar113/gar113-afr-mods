@@ -184,9 +184,21 @@ static void make_dirs_for(const char *path) {
     }
 }
 
-static void *g_zlibWork = NULL;
+// Init zlib ditunda sampai instalasi (startup tidak boleh crash di sini).
+static int g_zlibReady = 0;
+static int ensure_zlib(void) {
+    if (g_zlibReady) return 0;
+    int32_t rc1 = sceSysmoduleLoadModule(ORBIS_SYSMODULE_ZLIB);
+    flog("LoadModule ZLIB rc=%d", rc1);
+    int32_t rc2 = sceZlibInitialize(NULL, 0);
+    flog("sceZlibInitialize rc=%d", rc2);
+    if (rc2 < 0) return rc2;
+    g_zlibReady = 1;
+    return 0;
+}
 
 static int unzip_to(const uint8_t *zip, size_t zipLen, const char *destDir) {
+    if (ensure_zlib() < 0) return -90;
     size_t off = 0;
     int files = 0;
     while (off + 30 <= zipLen && rd32(zip + off) == 0x04034b50u) {
@@ -204,6 +216,7 @@ static int unzip_to(const uint8_t *zip, size_t zipLen, const char *destDir) {
         char outpath[1024];
         snprintf(outpath, sizeof(outpath), "%s/%s", destDir, fname);
         make_dirs_for(outpath);
+        flog("unzip %s method=%d csize=%u usize=%u", fname, (int)method, csize, usize);
         FILE *f = fopen(outpath, "wb");
         if (!f) return -100 - files;
         if (method == 0) {
@@ -312,11 +325,8 @@ int main(void) {
             flog("manifest downloaded %zu bytes, mods=%d", jlen, g_modCount);
             free(js); free(json);
             snprintf(g_status, sizeof(g_status), "%d mod tersedia - atas/bawah pilih, X pasang, O keluar", g_modCount);
-            {
-                // Header Zlib.h: sceZlibInitialize(NULL, 0) — jangan pakai buffer malloc sendiri.
-                int32_t zrc = sceZlibInitialize(NULL, 0);
-                flog("sceZlibInitialize rc=%d", zrc);
-            }
+            // Zlib init ditunda ke saat instalasi (ensure_zlib) — crash di sini membuat UI tidak sempat tampil.
+            flog("manifest OK, zlib init ditunda ke install time");
         } else {
             flog("FAIL manifest download");
             snprintf(g_status, sizeof(g_status), "Gagal unduh manifest (cek internet)");
