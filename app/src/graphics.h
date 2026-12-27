@@ -44,6 +44,11 @@ class Scene2D
 	
 	int activeFrameBufferIdx;
 
+	int64_t lastFlipNum;
+	int64_t lastFlipArg;
+	int32_t lastFlipPending;
+	int32_t lastCurrentBuffer;
+
 	bool initFlipQueue();
 	bool allocateFrameBuffers(int num);
 	char *allocateDisplayMem(size_t size);
@@ -60,6 +65,10 @@ public:
 	int32_t SubmitFlip(int frameID);
 
 	int32_t FrameWait(int frameID);
+	int64_t GetLastFlipNum();
+	int64_t GetLastFlipArg();
+	int32_t GetLastFlipPending();
+	int32_t GetLastCurrentBuffer();
 	void FrameBufferSwap();
 	void FrameBufferClear();
 	void FrameBufferFill(Color color);

@@ -16,6 +16,10 @@ Scene2D::Scene2D(int w, int h, int pixelDepth)
 
 	this->frameBufferSize = this->width * this->height * this->depth;
 	this->activeFrameBufferIdx = 0;
+	this->lastFlipNum = 0;
+	this->lastFlipArg = 0;
+	this->lastFlipPending = 0;
+	this->lastCurrentBuffer = 0;
 	this->frameBufferCount = 0;
 	this->video = -1;
 	this->videoMem = NULL;
@@ -189,6 +193,12 @@ int32_t Scene2D::FrameWait(int frameID)
 		OrbisVideoOutFlipStatus flipStatus;
 
 		int32_t rc = sceVideoOutGetFlipStatus(video, &flipStatus);
+		if(rc == 0) {
+			this->lastFlipNum = (int64_t)flipStatus.num;
+			this->lastFlipArg = flipStatus.flipArg;
+			this->lastFlipPending = flipStatus.numFlipPending;
+			this->lastCurrentBuffer = flipStatus.currentBuffer;
+		}
 		if(rc == 0 && flipStatus.flipArg == frameID)
 			return 0;
 
@@ -197,6 +207,11 @@ int32_t Scene2D::FrameWait(int frameID)
 	}
 	return -1; // timeout: flip untuk frameID tidak pernah terjadi
 }
+
+int64_t Scene2D::GetLastFlipNum() { return this->lastFlipNum; }
+int64_t Scene2D::GetLastFlipArg() { return this->lastFlipArg; }
+int32_t Scene2D::GetLastFlipPending() { return this->lastFlipPending; }
+int32_t Scene2D::GetLastCurrentBuffer() { return this->lastCurrentBuffer; }
 
 void Scene2D::FrameBufferSwap()
 {

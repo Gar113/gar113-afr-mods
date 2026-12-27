@@ -288,6 +288,7 @@ int main(void) {
     Color bg = {16, 16, 24};
     Color fg = {255, 255, 255};
     Color hi = {255, 200, 40};
+    Color bar = {200, 30, 30}; // bar merah di header: bukti visual flip tampil
 
     // Font yang tersedia di PKG ini (assets bawaan template)
     FT_Face fontBig = NULL, fontSmall = NULL;
@@ -308,6 +309,22 @@ int main(void) {
     int32_t padInitRc = scePadInit();
     int32_t pad = scePadOpen(userID, 0, 0, NULL);
     flog("pad initRc=%d userID=%d handle=%d", padInitRc, userID, pad);
+
+    // Tampilkan UI segera (menimpa splash PIC1) sebelum download manifest.
+    {
+        for (int pre = 0; pre < 3; pre++) {
+            scene->FrameBufferFill(bg);
+            scene->DrawRectangle(0, 0, 1920, 140, bar);
+            scene->DrawText((char *)"GAR113 MOD INSTALLER", fontBig, 80, 40, bar, fg);
+            scene->DrawText((char *)"Memuat manifest...", fontSmall, 80, 300, bg, fg);
+            int32_t src_ = scene->SubmitFlip(pre);
+            int32_t wrc_ = scene->FrameWait(pre);
+            flog("preflip %d submitRc=%d waitRc=%d flipNum=%lld flipArg=%lld pending=%d curBuf=%d",
+                 pre, src_, wrc_, (long long)scene->GetLastFlipNum(), (long long)scene->GetLastFlipArg(),
+                 scene->GetLastFlipPending(), scene->GetLastCurrentBuffer());
+            scene->FrameBufferSwap();
+        }
+    }
 
     // Jaringan + manifest
     mkdir(TMP_DIR, 0777);
@@ -355,8 +372,9 @@ int main(void) {
 
         if (frameID <= 10) flog("frame%d: pad buttons=%08x", frameID, padData.buttons);
         scene->FrameBufferFill(bg);
+        scene->DrawRectangle(0, 0, 1920, 140, bar);
         if (frameID <= 10) flog("frame%d: fill OK", frameID);
-        scene->DrawText((char *)"GAR113 MOD INSTALLER", fontBig, 80, 80, bg, fg);
+        scene->DrawText((char *)"GAR113 MOD INSTALLER", fontBig, 80, 40, bar, fg);
         int y = 220;
         if (g_modCount == 0) {
             scene->DrawText((char *)"Tidak ada mod.", fontSmall, 80, y, bg, fg);
@@ -373,7 +391,9 @@ int main(void) {
 
         int32_t submitRc = scene->SubmitFlip(frameID);
         int32_t waitRc = scene->FrameWait(frameID);
-        if (frameID <= 10) flog("frame%d: submitRc=%d waitRc=%d", frameID, submitRc, waitRc);
+        if (frameID <= 10) flog("frame%d: submitRc=%d waitRc=%d flipNum=%lld flipArg=%lld pending=%d curBuf=%d",
+                               frameID, submitRc, waitRc, (long long)scene->GetLastFlipNum(), (long long)scene->GetLastFlipArg(),
+                               scene->GetLastFlipPending(), scene->GetLastCurrentBuffer());
         scene->FrameBufferSwap();
         if (frameID == 0) flog("first frame drawn OK");
         if (frameID > 0 && frameID % 300 == 0) flog("still running frame %d", frameID);
