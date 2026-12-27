@@ -353,9 +353,9 @@ int main(void) {
             }
         }
 
-        if (frameID == 0) flog("frame0: pad read buttons=%08x", padData.buttons);
+        if (frameID <= 10) flog("frame%d: pad buttons=%08x", frameID, padData.buttons);
         scene->FrameBufferFill(bg);
-        if (frameID == 0) flog("frame0: fill OK");
+        if (frameID <= 10) flog("frame%d: fill OK", frameID);
         scene->DrawText((char *)"GAR113 MOD INSTALLER", fontBig, 80, 80, bg, fg);
         int y = 220;
         if (g_modCount == 0) {
@@ -369,14 +369,14 @@ int main(void) {
             y += 56;
         }
         scene->DrawText(g_status, fontSmall, 80, 980, bg, fg);
-        if (frameID == 0) flog("frame0: draw OK");
+        if (frameID <= 10) flog("frame%d: draw OK", frameID);
 
-        scene->SubmitFlip(frameID);
-        if (frameID == 0) flog("frame0: submit OK");
-        scene->FrameWait(frameID);
-        if (frameID == 0) flog("frame0: wait OK");
+        int32_t submitRc = scene->SubmitFlip(frameID);
+        int32_t waitRc = scene->FrameWait(frameID);
+        if (frameID <= 10) flog("frame%d: submitRc=%d waitRc=%d", frameID, submitRc, waitRc);
         scene->FrameBufferSwap();
         if (frameID == 0) flog("first frame drawn OK");
+        if (frameID > 0 && frameID % 300 == 0) flog("still running frame %d", frameID);
         frameID++;
     }
     return 0;

@@ -169,34 +169,33 @@ void Scene2D::SetActiveFrameBuffer(int index)
 	this->activeFrameBufferIdx = index;
 }
 
-void Scene2D::SubmitFlip(int frameID)
+int32_t Scene2D::SubmitFlip(int frameID)
 {
-	sceVideoOutSubmitFlip(this->video, this->activeFrameBufferIdx, ORBIS_VIDEO_OUT_FLIP_VSYNC, frameID);
+	return sceVideoOutSubmitFlip(this->video, this->activeFrameBufferIdx, ORBIS_VIDEO_OUT_FLIP_VSYNC, frameID);
 }
 
-void Scene2D::FrameWait(int frameID)
+int32_t Scene2D::FrameWait(int frameID)
 {
 	OrbisKernelEvent evt;
 	int count;
-	
+
 	// If the video handle is not initialized, bail out. This is mostly a failsafe, this should never happen.
 	if(this->video == 0)
-		return;
-		
-	for(;;)
+		return 0;
+
+	// Beri batas waktu ~2 detik: jangan hang selamanya kalau flip gagal.
+	for(int i = 0; i < 20; i++)
 	{
 		OrbisVideoOutFlipStatus flipStatus;
-		
-		// Get the flip status and check the arg for the given frame ID
-		sceVideoOutGetFlipStatus(video, &flipStatus);
-		
-		if(flipStatus.flipArg == frameID)
-			break;
-			
-		// Wait on next flip event
-		if(sceKernelWaitEqueue(this->flipQueue, &evt, 1, &count, 0) != 0)
-			break;
+
+		int32_t rc = sceVideoOutGetFlipStatus(video, &flipStatus);
+		if(rc == 0 && flipStatus.flipArg == frameID)
+			return 0;
+
+		OrbisKernelUseconds timeout = 100000; // 100 ms
+		sceKernelWaitEqueue(this->flipQueue, &evt, 1, &count, &timeout);
 	}
+	return -1; // timeout: flip untuk frameID tidak pernah terjadi
 }
 
 void Scene2D::FrameBufferSwap()
