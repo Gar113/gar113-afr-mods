@@ -292,8 +292,8 @@ int main(void) {
 
     // Font yang tersedia di PKG ini (assets bawaan template)
     FT_Face fontBig = NULL, fontSmall = NULL;
-    bool fbOk = scene->InitFont(&fontBig, "/app0/assets/fonts/Poppins-SemiBold.ttf", 64);
-    bool fsOk = scene->InitFont(&fontSmall, "/app0/assets/fonts/Poppins-Regular.ttf", 40);
+    bool fbOk = scene->InitFont(&fontBig, "/app0/assets/fonts/Gontserrat-Regular.ttf", 64);
+    bool fsOk = scene->InitFont(&fontSmall, "/app0/assets/fonts/Gontserrat-Regular.ttf", 40);
     flog("InitFont big=%d small=%d", (int)fbOk, (int)fsOk);
     if (!fontSmall) fontSmall = fontBig;
     if (!fontBig) fontBig = fontSmall;
