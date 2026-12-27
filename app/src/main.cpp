@@ -392,29 +392,42 @@ static int plugin_present(void) {
     if (f) { fclose(f); return 1; }
     return 0;
 }
-static int ensure_afr_plugin(void) {
-    if (!plugin_present()) {
-        flog("afr.prx belum ada, mengunduh dari server publik...");
-        snprintf(g_status, sizeof(g_status), "Mengunduh plugin AFR ...");
-        char url[1024];
-        snprintf(url, sizeof(url), "%sserver/afr.prx", ZIP_BASE_URL);
-        uint8_t *buf = NULL;
-        size_t len = 0;
-        int rc = http_get_mem(url, &buf, &len, 91000);
-        if (rc != 0 || !buf) { flog("plugin download FAIL rc=%d", rc); return -1; }
-        mkdir("/data/GoldHEN/plugins", 0777);
-        FILE *out = fopen("/data/GoldHEN/plugins/afr.prx", "wb");
-        if (!out) { free(buf); return -2; }
-        size_t wr = fwrite(buf, 1, len, out);
-        fclose(out);
-        free(buf);
-        if (wr != len) return -3;
-        flog("afr.prx terunduh %zu bytes", len);
-    } else {
-        flog("afr.prx sudah ada");
-    }
+static int ensure_one_plugin(const char *fname, const char *urlPath, uint64_t expectedSize) {
+    char dest[512];
+    snprintf(dest, sizeof(dest), "/data/GoldHEN/plugins/%s", fname);
+    FILE *chk = fopen(dest, "rb");
+    if (chk) { fclose(chk); flog("%s sudah ada", fname); return 0; }
+    flog("%s belum ada, mengunduh dari server publik...", fname);
+    snprintf(g_status, sizeof(g_status), "Mengunduh plugin %s ...", fname);
+    char url[1024];
+    snprintf(url, sizeof(url), "%s%s", ZIP_BASE_URL, urlPath);
+    uint8_t *buf = NULL;
+    size_t len = 0;
+    int rc = http_get_mem(url, &buf, &len, expectedSize);
+    if (rc != 0 || !buf) { flog("plugin %s download FAIL rc=%d", fname, rc); return -1; }
+    mkdir("/data/GoldHEN/plugins", 0777);
+    FILE *out = fopen(dest, "wb");
+    if (!out) { free(buf); return -2; }
+    size_t wr = fwrite(buf, 1, len, out);
+    fclose(out);
+    free(buf);
+    if (wr != len) return -3;
+    flog("%s terunduh %zu bytes", fname, len);
+    return 0;
+}
+static int entry_in_default(const char *content, const char *entry) {
+    if (!content) return 0;
+    const char *def = strstr(content, "[default]");
+    if (!def) return 0;
+    const char *end = strstr(def + 9, "\n[");
+    const char *hit = strstr(def, entry);
+    return hit && (!end || hit < end);
+}
+static int ensure_plugins(void) {
+    if (ensure_one_plugin("afr.prx", "server/afr.prx", 91000) < 0) return -1;
+    if (ensure_one_plugin("game_patch.prx", "server/game_patch.prx", 155936) < 0) return -1;
     const char *iniPath = "/data/GoldHEN/plugins.ini";
-    const char *entry = "/data/GoldHEN/plugins/afr.prx";
+    const char *entries[2] = {"/data/GoldHEN/plugins/game_patch.prx", "/data/GoldHEN/plugins/afr.prx"};
     char *content = NULL;
     size_t clen = 0;
     FILE *f = fopen(iniPath, "rb");
@@ -429,14 +442,22 @@ static int ensure_afr_plugin(void) {
         }
         fclose(f);
     }
-    if (content && strstr(content, entry)) {
+    int need[2];
+    for (int i = 0; i < 2; i++) need[i] = entry_in_default(content, entries[i]) ? 0 : 1;
+    if (!need[0] && !need[1]) {
         free(content);
-        flog("plugins.ini: afr.prx sudah tercatat");
+        flog("plugins.ini: kedua plugin sudah tercatat di [default]");
         return 0;
     }
     if (content) {
         FILE *bk = fopen("/data/GoldHEN/plugins.ini.bak", "wb");
         if (bk) { fwrite(content, 1, clen, bk); fclose(bk); flog("plugins.ini dicadangkan ke plugins.ini.bak"); }
+    }
+    char insertBuf[256] = "";
+    for (int i = 0; i < 2; i++) {
+        if (!need[i]) continue;
+        strncat(insertBuf, entries[i], sizeof(insertBuf) - strlen(insertBuf) - 1);
+        strncat(insertBuf, "\n", sizeof(insertBuf) - strlen(insertBuf) - 1);
     }
     char *out = NULL;
     size_t outlen = 0;
@@ -444,17 +465,19 @@ static int ensure_afr_plugin(void) {
     if (defPos) {
         char *nl = strchr(defPos, '\n');
         size_t headLen = nl ? (size_t)(nl - content + 1) : clen;
-        outlen = clen + strlen(entry) + 2;
+        outlen = clen + strlen(insertBuf) + 1;
         out = (char *)malloc(outlen + 1);
         memcpy(out, content, headLen);
         int pos = (int)headLen;
-        pos += snprintf(out + pos, outlen - pos, "%s\n", entry);
+        memcpy(out + pos, insertBuf, strlen(insertBuf));
+        pos += (int)strlen(insertBuf);
         memcpy(out + pos, content + headLen, clen - headLen);
         pos += (int)(clen - headLen);
         out[pos] = 0;
         outlen = (size_t)pos;
     } else {
-        const char *add = "\n[default]\n/data/GoldHEN/plugins/afr.prx\n";
+        char add[320];
+        snprintf(add, sizeof(add), "\n[default]\n%s", insertBuf);
         outlen = clen + strlen(add);
         out = (char *)malloc(outlen + 1);
         if (clen) memcpy(out, content, clen);
@@ -468,7 +491,7 @@ static int ensure_afr_plugin(void) {
     fclose(wf);
     free(content);
     free(out);
-    flog("plugins.ini diperbarui (+afr.prx di [default])");
+    flog("plugins.ini diperbarui (game_patch+afr di [default])");
     return 0;
 }
 
@@ -485,6 +508,13 @@ static int install_mod(int idx) {
     flog("install_mod[%d] downloading %s", idx, url);
     draw_ui();
     flip_once();
+    if (ensure_plugins() < 0) {
+        snprintf(g_status, sizeof(g_status), "%s", g_cancel ? "Dibatalkan." : "Gagal unduh plugin. Cek internet.");
+        g_installingMod = -1;
+        refresh_statuses();
+        return -10;
+    }
+    snprintf(g_status, sizeof(g_status), "Mengunduh %s ...", m->name);
     uint8_t *zip = NULL;
     size_t zlen = 0;
     int drc = http_get_mem(url, &zip, &zlen, m->size);
