@@ -13,8 +13,14 @@ Scene2D::Scene2D(int w, int h, int pixelDepth)
 	this->width = w;
 	this->height = h;
 	this->depth = pixelDepth;
-	
+
 	this->frameBufferSize = this->width * this->height * this->depth;
+	this->activeFrameBufferIdx = 0;
+	this->frameBufferCount = 0;
+	this->video = -1;
+	this->videoMem = NULL;
+	this->videoMemSP = 0;
+	this->frameBuffers = NULL;
 }
 
 bool Scene2D::Init(size_t memSize, int numFrameBuffers)
